@@ -26,6 +26,22 @@ class DatabaseOperations(PostgresqlDatabaseOperations):
         if name in self._table_names:
             if name in self._shared_table_names:
                 schema = "public"
-            return super().quote_name(schema) + "." + super().quote_name(name)
+            # Escape embedded quotes so a schema name can never break out of
+            # the identifier.
+            quoted_schema = '"' + schema.replace('"', '""') + '"'
+            return quoted_schema + "." + super().quote_name(name)
 
         return super().quote_name(name)
+
+    def for_update_sql(self, nowait=False, skip_locked=False, of=(), no_key=False):
+        # PostgreSQL rejects schema-qualified names in FOR UPDATE OF; it wants
+        # the bare table name (or alias) as it appears in the FROM clause.
+        of = tuple(_strip_schema(name) for name in of)
+        return super().for_update_sql(
+            nowait=nowait, skip_locked=skip_locked, of=of, no_key=no_key
+        )
+
+
+def _strip_schema(quoted_name):
+    _, sep, table = quoted_name.rpartition('"."')
+    return '"' + table if sep else quoted_name
