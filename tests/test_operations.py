@@ -76,3 +76,14 @@ def test_quote_name_shared_table_without_schema_set(ops):
     ops._shared_table_names |= {"auth_user"}
     result = ops.quote_name("auth_user")
     assert result == '"auth_user"'
+
+
+def test_for_update_of_strips_schema(ops):
+    sql = ops.for_update_sql(of=('"tenant1"."myapp_tenant_model"', '"T3"'))
+    assert sql == 'FOR UPDATE OF "myapp_tenant_model", "T3"'
+
+
+def test_quote_name_escapes_quotes_in_schema(ops):
+    set_schema('a"; DROP TABLE x; --')
+    result = ops.quote_name("myapp_tenant_model")
+    assert result == '"a""; DROP TABLE x; --"."myapp_tenant_model"'

@@ -41,7 +41,7 @@ INSTALLED_APPS = [
 
 ### 3. Configure shared apps (optional)
 
-Apps listed in `FQQ_SHARED_APPS` will always use the `public` schema, regardless of the active schema.
+Apps listed in `FQQ_SHARED_APPS` (by app label) will always use the `public` schema, regardless of the active schema.
 
 ```python
 FQQ_SHARED_APPS = ["auth", "contenttypes"]
@@ -118,13 +118,28 @@ with query_schema("schema_b"):
 
 Schema state is stored in a `ContextVar`, so it's safe across concurrent async requests and threads.
 
+## Limitations
+
+- **PostgreSQL only.** The backend wraps Django's built-in PostgreSQL backend.
+- **Schemas and tables are not created for you.** django-fqq only changes the names in generated SQL. DDL from the schema editor is qualified too, but `migrate` is not schema-aware: it tracks applied migrations and inspects existing tables through the connection's `search_path`. Use [django-tenants](https://pypi.org/project/django-tenants/) if you need per-schema migrations.
+- **Raw SQL is not rewritten.** `Model.objects.raw()`, `cursor.execute()`, and `RawSQL` fragments are passed through as written.
+- **Tables are recognised by name.** Any identifier that matches a model's table name is qualified, so a column or annotation alias with the same name as a table produces invalid SQL while a schema is active. Colliding columns are reported by the `django_fqq.W001` system check; rename them with `db_column`.
+- **Schema names are not checked against the database.** They are quoted and escaped as identifiers, but a name derived from a request (subdomain, header, URL) should still be checked against your list of known schemas before calling `set_schema`.
+
 ## Development
 
-Requires Python 3.12+ and Django 4.2+. Tested against Django 4.2, 5.2, and 6.0.
+Requires Python 3.12+ and Django 4.2+. Tested against Django 4.2, 5.2, 6.0, and 6.1.
 
 ```bash
 uv sync
 uv run pytest
+```
+
+Most tests only inspect generated SQL. Tests that run real queries are skipped unless `DATABASE_URL` points at a PostgreSQL database you can create a test database on:
+
+```bash
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/test_fqq uv run pytest
+uv run tox  # all supported Django versions
 ```
 
 ## License

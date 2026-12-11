@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        django-version: ["django42", "django52", "django60"]
+        django-version: ["django42", "django52", "django60", "django61"]
 
     services:
       postgres:
